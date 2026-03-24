@@ -1,0 +1,7 @@
+# pip install pandas gensim torch numpy scikit-learn
+# To execute the file run the following line on the terminal: python pipeline.py --train train.tsv --dev dev.tsv --test test.tsv --epochs 10 --dim 100
+pandas
+numpy
+scikit-learn
+gensim
+torch
