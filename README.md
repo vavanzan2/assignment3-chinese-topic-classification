@@ -7,6 +7,7 @@ A procedural Python pipeline for topic classification of Simplified Chinese sent
 ## Project Structure
 
 ```
+requirements.txt      ← the requirements to run the code
 pipeline.py           ← main script: runs everything in order
 train_fasttext.py     ← trains FastText embeddings
 embed_sentences.py    ← converts sentences into numerical vectors
@@ -27,18 +28,19 @@ pip install pandas gensim torch numpy scikit-learn
 ```
 
 > **Note for university servers (mltgpu / mltgpu-2):**  
-> If using GPU, make sure PyTorch is installed with CUDA support:
-> ```bash
-> pip install torch --index-url https://download.pytorch.org/whl/cu118
-> ```
-
----
+> If using GPU, make sure PyTorch is installed with CUDA support.
 
 ## 2. Running Each Script Individually
 
-### `train_fasttext.py` — Train embeddings
+### `train_fasttext.py` — Train embeddings 
 
-Trains a FastText model using sentences from all three splits:
+This is the unsupervised learning step of the pipeline.
+It trains a FastText model on all sentences from the provided .tsv files, using character-level tokenization.
+The resulting model can be used to generate embeddings for downstream tasks.
+
+--input: Input .tsv files with a text column.
+--output: Output path for the trained FastText model.
+--dim: Embedding vector size (default: 100).
 
 ```bash
 python train_fasttext.py --input train.tsv dev.tsv test.tsv --output fasttext_model.bin --dim 100
@@ -50,28 +52,18 @@ python train_fasttext.py --input train.tsv dev.tsv test.tsv --output fasttext_mo
 
 ### `embed_sentences.py` — Generate sentence vectors
 
-Run once for each split:
+It uses the trained FastText model to turn each sentence into a vector by averaging the character embeddings.
+The output is used later by the classifier.
 
-```bash
-python embed_sentences.py --model fasttext_model.bin --input train.tsv --output_embeddings embeddings_train.npy
-python embed_sentences.py --model fasttext_model.bin --input dev.tsv   --output_embeddings embeddings_dev.npy
-python embed_sentences.py --model fasttext_model.bin --input test.tsv  --output_embeddings embeddings_test.npy
-```
-
-**Output:** `.npy` files containing one vector per sentence.
+**Output:** `.npy` files containing one vector per sentence. 
 
 ---
 
 ### `train_model.py` — Train the classifier
 
-```bash
-python train_model.py \
-    --embeddings embeddings_train.npy \
-    --input_tsv train.tsv \
-    --model_output classifier_model.pt \
-    --epochs 10 \
-    --batch_size 32
-```
+This is the supervised learning step of the pipeline.
+It trains the PyTorch classifier using the sentence vectors from the training set.
+It loads the embeddings, reads the labels from the `.tsv` file, converts the labels into numbers, and trains a small neural network to predict the topic of each sentence.
 
 **Output:** `classifier_model.pt`, `label_map.json`, per-epoch loss log.
 
@@ -79,21 +71,8 @@ python train_model.py \
 
 ### `evaluate.py` — Evaluate the model
 
-```bash
-# On the validation split
-python evaluate.py \
-    --embeddings embeddings_dev.npy \
-    --input_tsv dev.tsv \
-    --model classifier_model.pt \
-    --label_map label_map.json
-
-# On the test split
-python evaluate.py \
-    --embeddings embeddings_test.npy \
-    --input_tsv test.tsv \
-    --model classifier_model.pt \
-    --label_map label_map.json
-```
+Loads the trained classifier and evaluates it.
+It compares the predicted labels with the true labels and prints the accuracy and confusion matrix to the terminal.
 
 **Output:** accuracy and confusion matrix printed to the terminal.
 
@@ -134,7 +113,7 @@ How to read the confusion matrix:
 - the values outside the diagonal are mistakes
 - if one column has many values, it means the model is predicting that class too often
 
-From this matrix, we can see that the classifier is still weak and does not separate the seven topics very well.
+From the matrix, we can see that the classifier is still weak and does not separate the seven topics very well.
 ---
 
 ## 6. Is the Model Above Chance?
@@ -172,7 +151,6 @@ $ ssh -p 62266 -L8239:localhost:8239 xvanzv@mltgpu.flov.gu.se
 xvanzv@mltgpu.flov.gu.se's password:
 ----------------------------------------
 Welcome to the host mltgpu.flov.gu.se
-Fedora 40 (Server Edition)
 ----------------------------------------
 
 xvanzv@GU.GU.SE@mltgpu:~$ cd ~/Assignment3
